@@ -1,0 +1,167 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ----- Enums -----
+enum Role {
+  ADMIN
+  AGENT
+  MANAGER
+}
+
+enum ContactKind {
+  LEAD
+  CUSTOMER
+  PARTNER
+  STUDENT
+  PARENT
+}
+
+enum Direction {
+  OUTBOUND
+  INBOUND
+}
+
+enum CallStatus {
+  QUEUED
+  IN_PROGRESS
+  COMPLETED
+  FAILED
+  NO_ANSWER
+  BUSY
+  CANCELED
+}
+
+enum Channel {
+  CALL
+  SMS
+  WHATSAPP
+  EMAIL
+}
+
+enum MessageStatus {
+  QUEUED
+  SENT
+  DELIVERED
+  FAILED
+  READ
+}
+
+enum Sentiment {
+  VERY_NEGATIVE
+  NEGATIVE
+  NEUTRAL
+  POSITIVE
+  VERY_POSITIVE
+}
+
+enum TtsProvider {
+  TWILIO
+  AWS_POLLY
+  GOOGLE
+  OPENAI
+}
+
+// ----- Models -----
+model User {
+  id        String  @id @default(cuid())
+  email     String  @unique
+  name      String
+  role      Role
+  apiKey    String? @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  calls    Call[]
+  messages Message[]
+}
+
+model Contact {
+  id                 String    @id @default(cuid())
+  name               String
+  phone              String?   @unique
+  email              String?   @unique
+  language           String?   // e.g., en-US, hi-IN
+  timezone           String?   // e.g., Asia/Kolkata
+  kind               ContactKind @default(LEAD)
+  tags               Json?
+  consentCall        Boolean   @default(false)
+  consentSms         Boolean   @default(false)
+  consentEmail       Boolean   @default(false)
+  consentUpdatedAt   DateTime? 
+  notes              String?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  calls    Call[]
+  messages Message[]
+}
+
+model CallScript {
+  id           String      @id @default(cuid())
+  title        String
+  content      String      // Template with placeholders like {{name}}
+  language     String?     // e.g., en-US
+  voice        String?     // e.g., Polly: Joanna, Twilio: en-US-JennyNeural
+  ttsProvider  TtsProvider @default(TWILIO)
+  emotion      String?     // e.g., cheerful, empathetic
+  active       Boolean     @default(true)
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  calls Call[]
+}
+
+model Call {
+  id              String      @id @default(cuid())
+  contactId       String
+  contact         Contact     @relation(fields: [contactId], references: [id])
+  scriptId        String?
+  script          CallScript? @relation(fields: [scriptId], references: [id])
+  agentId         String?
+  agent           User?       @relation(fields: [agentId], references: [id])
+  direction       Direction
+  status          CallStatus  @default(QUEUED)
+  providerCallSid String?     @unique
+  startedAt       DateTime?   
+  endedAt         DateTime?   
+  durationSec     Int?
+  recordingUrl    String?
+  transcript      String?
+  summary         String?
+  sentiment       Sentiment?
+  createdAt       DateTime    @default(now())
+
+  @@index([contactId])
+  @@index([status])
+  @@index([createdAt])
+}
+
+model Message {
+  id                String       @id @default(cuid())
+  contactId         String
+  contact           Contact      @relation(fields: [contactId], references: [id])
+  agentId           String?
+  agent             User?        @relation(fields: [agentId], references: [id])
+  channel           Channel
+  direction         Direction
+  status            MessageStatus @default(QUEUED)
+  body              String
+  providerMessageId String?      @unique
+  sentAt            DateTime?
+  deliveredAt       DateTime?
+  readAt            DateTime?
+  createdAt         DateTime     @default(now())
+
+  @@index([contactId])
+  @@index([channel])
+  @@index([createdAt])
+}
